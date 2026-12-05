@@ -22,6 +22,8 @@ from .models.study import ImageStudy
 from .models.lab_order import LabOrder, LabIncident
 from .models.audit import AuditLog
 from .models.portal import PatientSymptomLog, PatientDocument
+from .models.appointment import Appointment
+from .models.notification import AppNotification
 
 logging.basicConfig(
     level=logging.INFO,
@@ -121,6 +123,8 @@ def health_check(db: Session = Depends(get_db)):
         "lab_incidents": db.query(LabIncident).count(),
         "patient_symptom_logs": db.query(PatientSymptomLog).count(),
         "patient_documents": db.query(PatientDocument).count(),
+        "appointments": db.query(Appointment).count(),
+        "notifications": db.query(AppNotification).count(),
         "audit_logs": db.query(AuditLog).count(),
     }
     return {

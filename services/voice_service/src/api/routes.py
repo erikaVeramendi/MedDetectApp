@@ -2,10 +2,12 @@ from typing import Optional, Dict, Any
 from fastapi import APIRouter, UploadFile, File, Body, Request
 from ..services.whisper_service import WhisperService
 from ..services.ollama_service import OllamaService
+from ..services.intent_router_service import IntentRouterService
 
 router = APIRouter()
 whisper = WhisperService()
 ollama = OllamaService()
+intent_router = IntentRouterService(ollama)
 
 
 @router.post("/transcribe")
@@ -73,6 +75,25 @@ async def pulmi_patient_assistant(request: Request, payload: Dict[str, Any] = Bo
         conversation_history=conversation_history,
         force_report=force_report,
         patient_clinical_context=patient_clinical_context,
+        auth_header=auth_header,
+    )
+
+
+@router.post("/command-intent")
+async def interpret_voice_command(request: Request, payload: Dict[str, Any] = Body(...)):
+    """
+    Orquestador multimodal de comandos por voz en español para MedDetect Flutter (Paciente y Médico).
+    Interpreta navegación, consultas autorizadas y flujos multi-turno exigiendo confirmación explícita
+    antes de cualquier escritura sensible.
+    """
+    auth_header = request.headers.get("authorization")
+    return await intent_router.interpret(
+        transcript=str(payload.get("transcript") or payload.get("command") or ""),
+        role=str(payload.get("role") or "patient"),
+        current_route=str(payload.get("current_route") or "/"),
+        patient_id=payload.get("patient_id"),
+        active_patient_id=payload.get("active_patient_id"),
+        dialog_state=payload.get("dialog_state"),
         auth_header=auth_header,
     )
 

@@ -14,12 +14,15 @@ from ....models.consultation import Consultation
 from ....models.study import ImageStudy
 from ....models.lab_order import LabOrder
 from ....models.portal import PatientSymptomLog, PatientDocument
+from ....models.appointment import Appointment
+from ....models.notification import AppNotification
 from ....models.user import User
 from ....models.audit import AuditLog
 from ....schemas.patient import PatientOut
 from ....schemas.consultation import ConsultationOut
 from ....schemas.portal import PatientSymptomLogOut, PatientDocumentOut
-from .auth import get_current_user
+from ....schemas.appointment import AppointmentOut
+from .auth import get_current_user, resolve_linked_patient_id
 from .lab_orders import _order_to_out
 from .studies import _study_to_out
 
@@ -67,6 +70,16 @@ def _sanitize_filename(name: str) -> str:
     return cleaned or f"documento_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.pdf"
 
 
+def _enforce_portal_access(db: Session, current_user: User, resolved_patient: Patient) -> None:
+    if current_user.role == "patient":
+        own_pid = resolve_linked_patient_id(db, current_user)
+        if own_pid and resolved_patient.id != own_pid:
+            raise HTTPException(
+                status_code=403,
+                detail="Acceso denegado: solo puede consultar o registrar información de su propio expediente clínico.",
+            )
+
+
 @router.get("/{patient_id}/summary")
 @router.get("/patient/{patient_id}/summary")
 def get_patient_portal_summary(
@@ -75,6 +88,7 @@ def get_patient_portal_summary(
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
     patient = _resolve_patient(db, patient_id)
+    _enforce_portal_access(db, current_user, patient)
     pid = patient.id
     full_name = f"{patient.first_name} {patient.last_name}".strip()
 
@@ -112,19 +126,39 @@ def get_patient_portal_summary(
         .all()
     )
 
+    appointments = (
+        db.query(Appointment)
+        .filter(Appointment.patient_id == pid)
+        .order_by(Appointment.scheduled_at.asc())
+        .all()
+    )
+    notifications = (
+        db.query(AppNotification)
+        .filter(
+            (AppNotification.recipient_role == "patient")
+            & ((AppNotification.patient_id == pid) | (AppNotification.patient_id.is_(None)))
+        )
+        .order_by(AppNotification.created_at.desc())
+        .limit(30)
+        .all()
+    )
+
     patient_out = PatientOut.model_validate(patient).model_dump(mode="json")
     patient_out["full_name"] = full_name
+    studies_dump = [
+        _study_to_out(s, db, {pid: full_name}).model_dump(mode="json")
+        for s in studies
+    ]
 
     return {
         "patient": patient_out,
+        "profile": patient_out,
         "consultations": [
             ConsultationOut.model_validate(c).model_dump(mode="json")
             for c in consultations
         ],
-        "image_studies": [
-            _study_to_out(s, db, {pid: full_name}).model_dump(mode="json")
-            for s in studies
-        ],
+        "image_studies": studies_dump,
+        "studies": studies_dump,
         "lab_orders": [
             _order_to_out(o).model_dump(mode="json")
             for o in lab_orders
@@ -136,6 +170,22 @@ def get_patient_portal_summary(
         "documents": [
             PatientDocumentOut.model_validate(doc).model_dump(mode="json")
             for doc in documents
+        ],
+        "appointments": [
+            AppointmentOut.model_validate(a).model_dump(mode="json")
+            for a in appointments
+        ],
+        "notifications": [
+            {
+                "id": n.id,
+                "title": n.title,
+                "message": n.message,
+                "category": n.category,
+                "target_route": n.target_route,
+                "is_read": n.is_read,
+                "created_at": n.created_at.isoformat() if n.created_at else None,
+            }
+            for n in notifications
         ],
     }
 
@@ -212,13 +262,19 @@ def create_patient_symptom_log(
     current_user: User = Depends(get_current_user),
 ):
     patient = _resolve_patient(db, patient_id)
+    _enforce_portal_access(db, current_user, patient)
 
-    dyspnea_mmrc = int(payload.get("dyspnea_mmrc", 1))
+    dyspnea_mmrc = int(payload.get("dyspnea_mmrc", payload.get("mmrc_grade", 1)))
     intensity_score = int(payload.get("intensity_score", 3))
+    raw_symptoms = payload.get("symptoms")
+    sym_prefix = ""
+    if isinstance(raw_symptoms, list) and raw_symptoms:
+        sym_prefix = "Síntomas: " + ", ".join(str(x) for x in raw_symptoms) + ". "
     cough_level = str(payload.get("cough_level") or "Leve").strip()
     fever_present = bool(payload.get("fever_present", False))
     perceived_evolution = str(payload.get("perceived_evolution") or "Estable").strip()
-    notes = payload.get("notes")
+    raw_obs = payload.get("notes") or payload.get("observations") or ""
+    notes = f"{sym_prefix}{raw_obs}".strip() or None
     source = str(payload.get("source") or "manual").strip()
 
     logged_at = datetime.utcnow()
@@ -249,6 +305,17 @@ def create_patient_symptom_log(
     patient.updated_at = now
     if fever_present or dyspnea_mmrc >= 3 or intensity_score >= 7:
         patient.tracking_status = f"Alerta sintomática (mMRC {dyspnea_mmrc}, EVA {intensity_score}/10)"
+        db.add(
+            AppNotification(
+                recipient_role="doctor",
+                patient_id=patient.id,
+                title=f"Alerta sintomática reportada: {patient.first_name} {patient.last_name}",
+                message=f"mMRC {dyspnea_mmrc}, Intensidad {intensity_score}/10, Tos {cough_level}. {notes or ''}".strip(),
+                category="alert",
+                target_route=f"/patients/{patient.id}",
+                is_read=False,
+            )
+        )
     elif perceived_evolution.lower().startswith("mejor"):
         patient.tracking_status = f"En mejoría clínica (mMRC {dyspnea_mmrc})"
     elif perceived_evolution.lower().startswith("empeor"):

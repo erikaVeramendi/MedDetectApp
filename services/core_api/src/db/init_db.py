@@ -17,6 +17,8 @@ from ..models.study import ImageStudy
 from ..models.lab_order import LabOrder, LabIncident
 from ..models.audit import AuditLog
 from ..models.portal import PatientSymptomLog, PatientDocument
+from ..models.appointment import Appointment
+from ..models.notification import AppNotification
 
 logger = logging.getLogger("meddetect.init_db")
 
@@ -1011,6 +1013,137 @@ def seed_initial_data(db: Session) -> None:
             if portal_docs:
                 db.add_all(portal_docs)
                 db.commit()
+
+        # Semilla idempotente para las nuevas tablas de Citas y Notificaciones (compartidas Web + Móvil)
+        now_seed = datetime.utcnow()
+        if db.query(Appointment).count() == 0:
+            pat4 = db.query(Patient).filter(Patient.id == "pat_004").first()
+            pat1 = db.query(Patient).filter(Patient.id == "pat_001").first()
+            pat3 = db.query(Patient).filter(Patient.id == "pat_003").first()
+            seed_appts = []
+            if pat4:
+                seed_appts.extend([
+                    Appointment(
+                        id="apt_seed_001",
+                        patient_id="pat_004",
+                        patient_name=f"{pat4.first_name} {pat4.last_name}".strip(),
+                        doctor_id="usr_doc_001",
+                        doctor_name="Dra. Camila Valenzuela",
+                        specialty="Neumología y Control de Asma",
+                        institution="Hospital Clínico Central • Policlínico de Tórax",
+                        scheduled_at=now_seed + timedelta(days=3, hours=2),
+                        reason="Control evolutivo de asma bronquial y revisión de espirometría",
+                        modality="Presencial",
+                        status="confirmed",
+                        notes="Traer inhalador Budesonida/Formoterol y aerocámara para revisión técnica.",
+                        created_by_role="doctor",
+                        channel="seed",
+                    ),
+                    Appointment(
+                        id="apt_seed_002",
+                        patient_id="pat_004",
+                        patient_name=f"{pat4.first_name} {pat4.last_name}".strip(),
+                        doctor_id="usr_doc_001",
+                        doctor_name="Dra. Camila Valenzuela",
+                        specialty="Laboratorio de Función Pulmonar",
+                        institution="Hospital Clínico Central • Piso 2",
+                        scheduled_at=now_seed + timedelta(days=14),
+                        reason="Flujometría de seguimiento trimestral",
+                        modality="Presencial",
+                        status="scheduled",
+                        created_by_role="doctor",
+                        channel="seed",
+                    ),
+                ])
+            if pat1:
+                seed_appts.append(
+                    Appointment(
+                        id="apt_seed_003",
+                        patient_id="pat_001",
+                        patient_name=f"{pat1.first_name} {pat1.last_name}".strip(),
+                        doctor_id="usr_doc_001",
+                        doctor_name="Dra. Camila Valenzuela",
+                        specialty="Neumología — Control Post-NAC y EPOC",
+                        institution="Hospital Clínico Central • Policlínico de Tórax",
+                        scheduled_at=now_seed + timedelta(days=1, hours=3),
+                        reason="Evaluación de radiografía de control Día 14 y ajuste broncodilatador",
+                        modality="Presencial",
+                        status="confirmed",
+                        created_by_role="doctor",
+                        channel="seed",
+                    )
+                )
+            if pat3:
+                seed_appts.append(
+                    Appointment(
+                        id="apt_seed_004",
+                        patient_id="pat_003",
+                        patient_name=f"{pat3.first_name} {pat3.last_name}".strip(),
+                        doctor_id="usr_doc_001",
+                        doctor_name="Dra. Camila Valenzuela",
+                        specialty="Neumología Crítica / Anticoagulación",
+                        institution="Hospital Clínico Central • Unidad Respiratoria",
+                        scheduled_at=now_seed + timedelta(days=2, hours=1),
+                        reason="Control de evolución post-TEP y revisión de Dímero D",
+                        modality="Presencial",
+                        status="confirmed",
+                        created_by_role="doctor",
+                        channel="seed",
+                    )
+                )
+            if seed_appts:
+                db.add_all(seed_appts)
+                db.commit()
+
+        if db.query(AppNotification).count() == 0:
+            seed_notifs = [
+                AppNotification(
+                    id="ntf_pat_001",
+                    recipient_role="patient",
+                    patient_id="pat_004",
+                    title="Nuevo informe médico disponible",
+                    message="La Dra. Camila Valenzuela publicó el resultado de tu Radiografía de Tórax y Espirometría.",
+                    category="report",
+                    target_route="/patient/studies",
+                    is_read=False,
+                    created_at=now_seed - timedelta(hours=3),
+                ),
+                AppNotification(
+                    id="ntf_pat_002",
+                    recipient_role="patient",
+                    patient_id="pat_004",
+                    title="Recordatorio de próxima cita médica",
+                    message="Tienes control presencial de Neumología en 3 días en el Policlínico de Tórax.",
+                    category="appointment",
+                    target_route="/patient/appointments",
+                    is_read=False,
+                    created_at=now_seed - timedelta(hours=8),
+                ),
+                AppNotification(
+                    id="ntf_doc_001",
+                    recipient_role="doctor",
+                    patient_id="pat_001",
+                    title="Estudio radiológico pendiente de convalidación",
+                    message="Rosa Elena Fuentes cuenta con análisis IA Grad-CAM listo para firma facultativa.",
+                    category="alert",
+                    target_route="/ai-analysis",
+                    is_read=False,
+                    created_at=now_seed - timedelta(hours=2),
+                ),
+                AppNotification(
+                    id="ntf_doc_002",
+                    recipient_role="doctor",
+                    patient_id="pat_003",
+                    title="Alerta clínica prioritaria",
+                    message="Mariana Sepúlveda permanece en vigilancia estrecha respiratoria (SatO2 < 91%).",
+                    category="alert",
+                    target_route="/patients/pat_003",
+                    is_read=False,
+                    created_at=now_seed - timedelta(hours=5),
+                ),
+            ]
+            db.add_all(seed_notifs)
+            db.commit()
 
         logger.info("Datos semilla de MedDetect verificados en PostgreSQL.")
     except Exception as exc:

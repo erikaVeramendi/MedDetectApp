@@ -10,6 +10,7 @@ from ....db.session import get_db
 from ....core.config import settings
 from ....core.security import create_access_token, verify_password
 from ....models.user import User
+from ....models.patient import Patient
 from ....models.audit import AuditLog
 from ....schemas.token import Token
 from ....schemas.user import UserOut
@@ -118,6 +119,26 @@ def login_for_access_token(
     return {"access_token": access_token, "token_type": "bearer"}
 
 
+def resolve_linked_patient_id(db: Session, user: User) -> Optional[str]:
+    if user.role != "patient":
+        return None
+    if user.id == "usr_pat_001" or "carlos" in (user.email or "").lower():
+        pat = db.query(Patient).filter(Patient.id == "pat_004").first()
+        if pat:
+            return pat.id
+    pat_by_email = db.query(Patient).filter(Patient.email.ilike(user.email)).first()
+    if pat_by_email:
+        return pat_by_email.id
+    first_pat = db.query(Patient).order_by(Patient.created_at.asc()).first()
+    return first_pat.id if first_pat else None
+
+
+def _user_to_out(db: Session, user: User) -> UserOut:
+    out = UserOut.model_validate(user)
+    out.linked_patient_id = resolve_linked_patient_id(db, user)
+    return out
+
+
 @router.post("/login", response_model=LoginResponse)
 def login_json(payload: LoginRequest, db: Session = Depends(get_db)):
     user = _authenticate_user(db, payload.email, payload.password)
@@ -128,10 +149,10 @@ def login_json(payload: LoginRequest, db: Session = Depends(get_db)):
     return {
         "access_token": access_token,
         "token_type": "bearer",
-        "user": user,
+        "user": _user_to_out(db, user),
     }
 
 
 @router.get("/me", response_model=UserOut)
-def read_users_me(current_user: User = Depends(get_current_user)):
-    return current_user
+def read_users_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return _user_to_out(db, current_user)

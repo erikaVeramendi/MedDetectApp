@@ -1,0 +1,40 @@
+name: meddetect_mobile
+description: "MedDetect — Aplicación móvil nativa en Flutter con control transversal por voz para Paciente y Médico, integrada al ecosistema MedDetect."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  provider: ^6.1.5+1
+  go_router: ^18.1.0
+  intl: ^0.20.3
+  http: ^1.6.0
+  uuid: ^4.6.0
+  crypto: ^3.0.6
+  shared_preferences: ^2.5.3
+  speech_to_text: ^7.0.0
+  flutter_tts: ^4.2.2
+  record: ^6.0.0
+  file_picker: ^10.1.2
+  image_picker: ^1.1.2
+  path_provider: ^2.1.5
+  share_plus: ^10.1.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/meddetect_logo_full.png
+    - assets/images/meddetect_logo_full_dark.png
+    - assets/images/meddetect_logo_icon.png
+    - assets/images/meddetect_logo_light.png

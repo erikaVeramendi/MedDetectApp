@@ -8,7 +8,7 @@ from ....models.patient import Patient
 from ....models.user import User
 from ....models.audit import AuditLog
 from ....schemas.patient import PatientCreate, PatientOut, PatientUpdate
-from .auth import get_current_user
+from .auth import get_current_user, resolve_linked_patient_id
 
 router = APIRouter()
 
@@ -22,6 +22,11 @@ def get_patients(
     current_user: User = Depends(get_current_user),
 ):
     q = db.query(Patient)
+    if current_user.role == "patient":
+        own_pid = resolve_linked_patient_id(db, current_user)
+        if not own_pid:
+            return []
+        q = q.filter(Patient.id == own_pid)
     if query:
         pattern = f"%{query}%"
         q = q.filter(
@@ -39,6 +44,8 @@ def create_patient(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.role == "patient":
+        raise HTTPException(status_code=403, detail="El rol paciente no está autorizado para dar de alta expedientes clínicos.")
     existing = (
         db.query(Patient)
         .filter(
@@ -80,6 +87,10 @@ def get_patient_detail(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.role == "patient":
+        own_pid = resolve_linked_patient_id(db, current_user)
+        if own_pid and patient_id != own_pid:
+            raise HTTPException(status_code=403, detail="No autorizado para consultar el expediente de otro paciente.")
     patient = db.query(Patient).filter(Patient.id == patient_id).first()
     if not patient:
         raise HTTPException(status_code=404, detail="Paciente no encontrado.")
@@ -125,6 +136,8 @@ def delete_patient(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.role == "patient":
+        raise HTTPException(status_code=403, detail="No autorizado para eliminar expedientes clínicos.")
     patient = db.query(Patient).filter(Patient.id == patient_id).first()
     if not patient:
         raise HTTPException(status_code=404, detail="Paciente no encontrado.")

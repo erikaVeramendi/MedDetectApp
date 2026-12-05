@@ -11,12 +11,13 @@ El proyecto está diseñado bajo una arquitectura desacoplada orientada a la web
 ```
 MedDetect/
 ├── clients/
-│   └── meddetect_web/        # Frontend clínico en Flutter Web (Médico & Administrador)
+│   ├── meddetect_web/        # Plataforma Web original intacta (Flutter Web)
+│   └── meddetect_mobile/     # Aplicación Móvil nativa Flutter (Control por voz transversal Paciente & Médico)
 ├── services/
-│   ├── core_api/             # Backend FastAPI (Auth JWT, RBAC, CRUD Pacientes/Consultas, Auditoría)
+│   ├── core_api/             # Backend FastAPI compartido (Auth JWT, RBAC, Pacientes, Consultas, Citas, Portal)
 │   ├── ai_service/           # Microservicio de IA (Preprocesamiento OpenCV, Inferencia & Grad-CAM)
-│   └── voice_service/        # Microservicio de Voz & NLP (Whisper + Ollama para dictado)
-├── scripts/                  # Scripts de ejecución local (.ps1)
+│   └── voice_service/        # Microservicio de Voz & NLP (Whisper + Clasificador CIE-10 + Ollama + Intenciones)
+├── scripts/                  # Scripts de ejecución local (.ps1 para Web, Móvil y Microservicios)
 ├── docs/
 │   ├── ARQUITECTURA_MEDDETECT.md # Especificación arquitectónica y matriz de roles
 │   └── PLAN_TRABAJO.md           # Plan de trabajo y fases de desarrollo

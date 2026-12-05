@@ -9,7 +9,7 @@ from ....models.patient import Patient
 from ....models.user import User
 from ....models.audit import AuditLog
 from ....schemas.consultation import ConsultationCreate, ConsultationOut
-from .auth import get_current_user
+from .auth import get_current_user, resolve_linked_patient_id
 
 router = APIRouter()
 
@@ -25,7 +25,12 @@ def get_consultations(
     current_user: User = Depends(get_current_user),
 ):
     q = db.query(Consultation)
-    if patient_id:
+    if current_user.role == "patient":
+        own_pid = resolve_linked_patient_id(db, current_user)
+        if not own_pid:
+            return []
+        q = q.filter(Consultation.patient_id == own_pid)
+    elif patient_id:
         q = q.filter(Consultation.patient_id == patient_id)
     if status:
         q = q.filter(Consultation.status == status)
@@ -57,6 +62,10 @@ def create_or_save_consultation(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.role == "patient":
+        own_pid = resolve_linked_patient_id(db, current_user)
+        if own_pid and cons_in.patient_id != own_pid:
+            raise HTTPException(status_code=403, detail="No autorizado para registrar consultas en otro expediente.")
     patient = db.query(Patient).filter(Patient.id == cons_in.patient_id).first()
 
     # Si ya existe una consulta con ese ID, actualizarla (permite guardar borradores y finalizar)

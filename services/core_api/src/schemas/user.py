@@ -23,6 +23,7 @@ class UserUpdate(BaseModel):
 class UserOut(UserBase):
     id: str
     created_at: datetime
+    linked_patient_id: Optional[str] = None
 
     class Config:
         from_attributes = True
