@@ -46,13 +46,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _fillAccount(String email, String password) {
-    setState(() {
-      _emailController.text = email;
-      _passwordController.text = password;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final authState = context.watch<AuthProvider>().state;
@@ -169,43 +162,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ],
                       ),
-                    ),
-
-                    const SizedBox(height: 18),
-                    const Text(
-                      'Accesos registrados del sistema',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: MobileColors.inkMuted, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => _fillAccount('paciente.carlos@meddetect.org', 'paciente123'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: MobileColors.ink,
-                              side: const BorderSide(color: MobileColors.border),
-                              backgroundColor: MobileColors.surface,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                            child: const Text('Paciente', style: TextStyle(fontSize: 13)),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => _fillAccount('dra.valenzuela@meddetect.org', 'doctor123'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: MobileColors.ink,
-                              side: const BorderSide(color: MobileColors.border),
-                              backgroundColor: MobileColors.surface,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                            child: const Text('Médico', style: TextStyle(fontSize: 13)),
-                          ),
-                        ),
-                      ],
                     ),
 
                     const SizedBox(height: 20),

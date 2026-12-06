@@ -11,6 +11,7 @@ import '../features/institutional/data/admin_repository.dart';
 import '../features/laboratories/data/lab_order_repository.dart';
 import '../features/patient_portal/data/patient_portal_repository.dart';
 import '../features/patient_portal/presentation/assistant/meddetect_assistant_provider.dart';
+import '../features/patients/data/patient_repository.dart';
 import '../features/voice_dictation/presentation/doctor_voice_service.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
@@ -53,10 +54,36 @@ class _MedDetectWebAppState extends State<MedDetectWebApp> {
       catalogRepo: _catalogRepo,
     );
     _router = createRouter(_authProvider);
+    _authProvider.addListener(_onAuthChanged);
+  }
+
+  String? _lastSyncedUserId;
+
+  void _onAuthChanged() {
+    final user = _authProvider.currentUser;
+    if (_authProvider.isAuthenticated && user != null) {
+      if (_lastSyncedUserId != user.id) {
+        _lastSyncedUserId = user.id;
+        _catalogRepo.syncCatalogs();
+        if (user.isPatient) {
+          final pid = user.effectivePatientId;
+          _patientPortalRepo.setActivePatientId(pid);
+          _appointmentsRepo.syncAppointments(patientId: pid);
+        } else {
+          _appointmentsRepo.syncAppointments();
+        }
+      }
+    } else if (!_authProvider.isAuthenticated && _lastSyncedUserId != null) {
+      _lastSyncedUserId = null;
+      _patientPortalRepo.clearSessionData();
+      _appointmentsRepo.clear();
+      PatientRepository.instance.clear();
+    }
   }
 
   @override
   void dispose() {
+    _authProvider.removeListener(_onAuthChanged);
     _voiceService.dispose();
     _globalVoiceController.dispose();
     super.dispose();

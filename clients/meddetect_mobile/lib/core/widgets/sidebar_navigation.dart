@@ -344,61 +344,6 @@ class SidebarNavigation extends StatelessWidget {
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 12),
-
-                // 4-Way Quick Profile Switcher
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1E293B),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF334155)),
-                  ),
-                  child: Row(
-                    children: [
-                      _buildRoleButton(
-                        label: 'Médico',
-                        icon: Icons.health_and_safety,
-                        isSelected: !isAdmin && !isLaboratory && !(user?.isPatient ?? false),
-                        onTap: () {
-                          authProvider.switchRole('doctor');
-                          context.go('/dashboard');
-                        },
-                      ),
-                      const SizedBox(width: 3),
-                      _buildRoleButton(
-                        label: 'Admin',
-                        icon: Icons.shield,
-                        isSelected: isAdmin,
-                        onTap: () {
-                          authProvider.switchRole('admin');
-                          context.go('/admin');
-                        },
-                      ),
-                      const SizedBox(width: 3),
-                      _buildRoleButton(
-                        label: 'Lab',
-                        icon: Icons.biotech_rounded,
-                        isSelected: isLaboratory,
-                        onTap: () {
-                          authProvider.switchRole('laboratory');
-                          context.go('/lab/dashboard');
-                        },
-                      ),
-                      const SizedBox(width: 3),
-                      _buildRoleButton(
-                        label: 'Paciente',
-                        icon: Icons.person_pin_circle_rounded,
-                        isSelected: user?.isPatient ?? false,
-                        onTap: () {
-                          authProvider.switchRole('patient');
-                          context.go('/patient/home');
-                        },
-                      ),
-                    ],
-                  ),
-                ),
               ],
             ),
           ),

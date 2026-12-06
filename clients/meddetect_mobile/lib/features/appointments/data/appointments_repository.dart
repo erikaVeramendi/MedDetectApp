@@ -70,50 +70,17 @@ class AppointmentItem {
 class AppointmentsRepository extends ChangeNotifier {
   final ApiClient _api = ApiClient.instance;
 
-  final List<AppointmentItem> _appointments = [
-    AppointmentItem(
-      id: 'apt_seed_001',
-      patientId: 'pat_004',
-      patientName: 'Carlos Morales Vega',
-      doctorName: 'Dra. Camila Valenzuela',
-      specialty: 'Neumología y Control de Asma',
-      institution: 'Hospital Clínico Central • Policlínico de Tórax',
-      scheduledAt: DateTime.now().add(const Duration(days: 3, hours: 2)),
-      reason: 'Control evolutivo de asma bronquial y revisión de espirometría',
-      modality: 'Presencial',
-      status: 'confirmed',
-      notes: 'Traer inhalador Budesonida/Formoterol y aerocámara.',
-    ),
-    AppointmentItem(
-      id: 'apt_seed_003',
-      patientId: 'pat_001',
-      patientName: 'Rosa Elena Fuentes Morales',
-      doctorName: 'Dra. Camila Valenzuela',
-      specialty: 'Neumología — Control Post-NAC y EPOC',
-      institution: 'Hospital Clínico Central • Policlínico de Tórax',
-      scheduledAt: DateTime.now().add(const Duration(days: 1, hours: 3)),
-      reason: 'Evaluación de radiografía de control Día 14 y ajuste broncodilatador',
-      modality: 'Presencial',
-      status: 'confirmed',
-    ),
-    AppointmentItem(
-      id: 'apt_seed_004',
-      patientId: 'pat_003',
-      patientName: 'Mariana Sepúlveda Ríos',
-      doctorName: 'Dra. Camila Valenzuela',
-      specialty: 'Neumología Crítica / Anticoagulación',
-      institution: 'Hospital Clínico Central • Unidad Respiratoria',
-      scheduledAt: DateTime.now().add(const Duration(days: 2, hours: 1)),
-      reason: 'Control de evolución post-TEP y revisión de Dímero D',
-      modality: 'Presencial',
-      status: 'confirmed',
-    ),
-  ];
+  final List<AppointmentItem> _appointments = [];
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
   List<AppointmentItem> get appointments => List.unmodifiable(_appointments);
+
+  void clear() {
+    _appointments.clear();
+    notifyListeners();
+  }
 
   List<AppointmentItem> forPatient(String patientId) {
     final filtered = _appointments.where((a) => a.patientId == patientId).toList()
@@ -141,6 +108,7 @@ class AppointmentsRepository extends ChangeNotifier {
   }
 
   Future<void> syncAppointments({String? patientId}) async {
+    if (_api.jwtToken == null || _api.jwtToken!.isEmpty) return;
     _isLoading = true;
     notifyListeners();
     try {
@@ -150,20 +118,19 @@ class AppointmentsRepository extends ChangeNotifier {
       );
       if (res is List) {
         final parsed = res.whereType<Map<String, dynamic>>().map(AppointmentItem.fromJson).toList();
-        if (parsed.isNotEmpty) {
-          if (patientId != null) {
-            _appointments.removeWhere((a) => a.patientId == patientId);
-            _appointments.addAll(parsed);
-          } else {
-            _appointments
-              ..clear()
-              ..addAll(parsed);
-          }
+        if (patientId != null) {
+          _appointments.removeWhere((a) => a.patientId == patientId);
+          _appointments.addAll(parsed);
+        } else {
+          _appointments
+            ..clear()
+            ..addAll(parsed);
         }
       }
-    } catch (_) {}
-    _isLoading = false;
-    notifyListeners();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<AppointmentItem> createAppointment({
@@ -175,44 +142,26 @@ class AppointmentsRepository extends ChangeNotifier {
     String channel = 'mobile',
     String? notes,
   }) async {
-    try {
-      final res = await _api.post(
-        ApiEndpoints.appointments,
-        body: {
-          'patient_id': patientId,
-          if (patientName != null) 'patient_name': patientName,
-          'scheduled_at': scheduledAt.toIso8601String(),
-          'reason': reason,
-          'modality': modality,
-          'notes': notes,
-          'channel': channel,
-        },
-      );
-      if (res is Map<String, dynamic>) {
-        final created = AppointmentItem.fromJson(res);
-        _appointments.removeWhere((a) => a.id == created.id);
-        _appointments.insert(0, created);
-        notifyListeners();
-        return created;
-      }
-    } catch (_) {}
-
-    final fallback = AppointmentItem(
-      id: 'apt_${DateTime.now().millisecondsSinceEpoch}',
-      patientId: patientId,
-      patientName: patientName ?? 'Paciente MedDetect',
-      doctorName: 'Dra. Camila Valenzuela',
-      specialty: 'Neumología y Patologías Respiratorias',
-      institution: 'Hospital Clínico Central • Policlínico de Tórax',
-      scheduledAt: scheduledAt,
-      reason: reason,
-      modality: modality,
-      status: 'requested',
-      notes: notes,
+    final res = await _api.post(
+      ApiEndpoints.appointments,
+      body: {
+        'patient_id': patientId,
+        if (patientName != null) 'patient_name': patientName,
+        'scheduled_at': scheduledAt.toIso8601String(),
+        'reason': reason,
+        'modality': modality,
+        'notes': notes,
+        'channel': channel,
+      },
     );
-    _appointments.insert(0, fallback);
-    notifyListeners();
-    return fallback;
+    if (res is Map<String, dynamic>) {
+      final created = AppointmentItem.fromJson(res);
+      _appointments.removeWhere((a) => a.id == created.id);
+      _appointments.insert(0, created);
+      notifyListeners();
+      return created;
+    }
+    throw Exception('El servidor no devolvió la cita creada.');
   }
 
   Future<void> updateAppointmentStatus({
@@ -221,8 +170,25 @@ class AppointmentsRepository extends ChangeNotifier {
     DateTime? newScheduledAt,
     String channel = 'mobile',
   }) async {
+    final res = await _api.put(
+      ApiEndpoints.appointmentDetail(appointmentId),
+      body: {
+        'status': status,
+        if (newScheduledAt != null) 'scheduled_at': newScheduledAt.toIso8601String(),
+        'channel': channel,
+      },
+    );
+
     final idx = _appointments.indexWhere((a) => a.id == appointmentId);
-    if (idx >= 0) {
+    if (res is Map<String, dynamic>) {
+      final updated = AppointmentItem.fromJson(res);
+      if (idx >= 0) {
+        _appointments[idx] = updated;
+      } else {
+        _appointments.insert(0, updated);
+      }
+      notifyListeners();
+    } else if (idx >= 0) {
       final curr = _appointments[idx];
       _appointments[idx] = AppointmentItem(
         id: curr.id,
@@ -239,16 +205,5 @@ class AppointmentsRepository extends ChangeNotifier {
       );
       notifyListeners();
     }
-
-    try {
-      await _api.put(
-        ApiEndpoints.appointmentDetail(appointmentId),
-        body: {
-          'status': status,
-          if (newScheduledAt != null) 'scheduled_at': newScheduledAt.toIso8601String(),
-          'channel': channel,
-        },
-      );
-    } catch (_) {}
   }
 }
