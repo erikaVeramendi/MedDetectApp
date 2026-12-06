@@ -1,11 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
-import '../../app/theme/app_colors.dart';
-import '../../app/theme/app_typography.dart';
-import '../../features/auth/presentation/auth_provider.dart';
 import '../voice/global_voice_overlay.dart';
-import 'sidebar_navigation.dart';
+import 'mobile_ui_kit.dart';
 
 class AppScaffold extends StatelessWidget {
   final Widget body;
@@ -23,136 +19,105 @@ class AppScaffold extends StatelessWidget {
     this.actions,
   });
 
-  int _doctorNavIndex(String route) {
+  int _selectedIndex(String route) {
     if (route.startsWith('/patients')) return 1;
     if (route.startsWith('/doctor/agenda')) return 2;
     if (route.startsWith('/consultation')) return 3;
-    if (route.startsWith('/studies') || route.startsWith('/ai-analysis') || route.startsWith('/tracking')) return 4;
+    if (route.startsWith('/ai-analysis') || route.startsWith('/studies')) return 4;
     return 0;
   }
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = context.watch<AuthProvider>();
-    final user = authProvider.currentUser;
-    final isAdmin = user?.isAdmin ?? false;
-    final isLab = user?.isLaboratory ?? false;
-    final showDoctorBottomBar = !isAdmin && !isLab;
+    final selectedIdx = _selectedIndex(currentRoute);
 
     return GlobalVoiceOverlay(
       currentRoute: currentRoute,
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: MobileColors.canvas,
         appBar: AppBar(
-          backgroundColor: AppColors.surface,
-          foregroundColor: AppColors.heading,
-          elevation: 0.8,
-          titleSpacing: 4,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontFamily,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.heading,
-                ),
-              ),
-              if (subtitle != null && subtitle!.isNotEmpty)
-                Text(
-                  subtitle!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-            ],
+          backgroundColor: MobileColors.surface,
+          foregroundColor: MobileColors.ink,
+          elevation: 0,
+          scrolledUnderElevation: 0.5,
+          bottom: const PreferredSize(
+            preferredSize: Size.fromHeight(1),
+            child: Divider(height: 1, color: MobileColors.border),
           ),
-          actions: [
-            if (showDoctorBottomBar && currentRoute != '/alerts-reports')
-              IconButton(
-                tooltip: 'Alertas clínicas pendientes',
-                icon: const Icon(Icons.notifications_active_outlined, color: AppColors.heading),
-                onPressed: () => context.go('/alerts-reports'),
-              ),
-            if (actions != null && actions!.isNotEmpty) ...actions!,
-          ],
-        ),
-        drawer: Drawer(
-          width: 280,
-          backgroundColor: const Color(0xFF0F172A),
-          child: SafeArea(
-            child: SidebarNavigation(
-              currentRoute: currentRoute,
-              isDrawer: true,
+          title: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: MobileColors.ink,
+              letterSpacing: -0.2,
             ),
           ),
+          actions: [
+            if (actions != null) ...actions!,
+          ],
         ),
-        body: Padding(
-          padding: const EdgeInsets.only(bottom: 76),
-          child: body,
+        body: body,
+        bottomNavigationBar: Container(
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: MobileColors.border)),
+          ),
+          child: NavigationBar(
+            selectedIndex: selectedIdx,
+            height: 64,
+            backgroundColor: MobileColors.surface,
+            indicatorColor: MobileColors.primarySoft,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            onDestinationSelected: (idx) {
+              switch (idx) {
+                case 0:
+                  context.go('/dashboard');
+                  break;
+                case 1:
+                  context.go('/patients');
+                  break;
+                case 2:
+                  context.go('/doctor/agenda');
+                  break;
+                case 3:
+                  context.go('/consultation/live');
+                  break;
+                case 4:
+                  context.go('/ai-analysis');
+                  break;
+              }
+            },
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.grid_view_outlined),
+                selectedIcon: Icon(Icons.grid_view_rounded, color: MobileColors.primary),
+                label: 'Inicio',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.people_outline_rounded),
+                selectedIcon: Icon(Icons.people_rounded, color: MobileColors.primary),
+                label: 'Pacientes',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.calendar_today_outlined),
+                selectedIcon: Icon(Icons.calendar_today_rounded, color: MobileColors.primary),
+                label: 'Agenda',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.edit_note_outlined),
+                selectedIcon: Icon(Icons.edit_note_rounded, color: MobileColors.primary),
+                label: 'Consulta',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.biotech_outlined),
+                selectedIcon: Icon(Icons.biotech_rounded, color: MobileColors.primary),
+                label: 'Estudios',
+              ),
+            ],
+          ),
         ),
-        bottomNavigationBar: showDoctorBottomBar
-            ? NavigationBar(
-                selectedIndex: _doctorNavIndex(currentRoute),
-                height: 66,
-                backgroundColor: Colors.white,
-                indicatorColor: AppColors.primary.withValues(alpha: 0.14),
-                onDestinationSelected: (idx) {
-                  switch (idx) {
-                    case 0:
-                      context.go('/dashboard');
-                      break;
-                    case 1:
-                      context.go('/patients');
-                      break;
-                    case 2:
-                      context.go('/doctor/agenda');
-                      break;
-                    case 3:
-                      context.go('/consultation/live');
-                      break;
-                    case 4:
-                      context.go('/ai-analysis');
-                      break;
-                  }
-                },
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.dashboard_outlined),
-                    selectedIcon: Icon(Icons.dashboard_rounded, color: AppColors.primary),
-                    label: 'Inicio',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.people_outline_rounded),
-                    selectedIcon: Icon(Icons.people_rounded, color: AppColors.primary),
-                    label: 'Pacientes',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.calendar_month_outlined),
-                    selectedIcon: Icon(Icons.calendar_month_rounded, color: AppColors.primary),
-                    label: 'Agenda',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.graphic_eq_rounded),
-                    selectedIcon: Icon(Icons.mic_rounded, color: AppColors.primary),
-                    label: 'Dictado',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.biotech_outlined),
-                    selectedIcon: Icon(Icons.biotech_rounded, color: AppColors.primary),
-                    label: 'IA / RX',
-                  ),
-                ],
-              )
-            : null,
       ),
     );
   }

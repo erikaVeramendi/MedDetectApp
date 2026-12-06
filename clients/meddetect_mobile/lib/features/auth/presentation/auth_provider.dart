@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/services/local_notification_service.dart';
 import '../data/auth_repository.dart';
 import '../domain/auth_state.dart';
 import '../domain/user_model.dart';
@@ -42,6 +43,7 @@ class AuthProvider extends ChangeNotifier {
           user: user,
           token: savedToken,
         );
+        LocalNotificationService.instance.startRealtimeSync();
         notifyListeners();
       }
     } catch (_) {}
@@ -93,6 +95,7 @@ class AuthProvider extends ChangeNotifier {
         user: user,
         token: token,
       );
+      LocalNotificationService.instance.startRealtimeSync();
       notifyListeners();
     } catch (e) {
       _state = _state.copyWith(
@@ -136,6 +139,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    LocalNotificationService.instance.stopRealtimeSync();
     ApiClient.instance.setAuthToken(null);
     try {
       final prefs = await SharedPreferences.getInstance();

@@ -1016,6 +1016,30 @@ def seed_initial_data(db: Session) -> None:
 
         # Semilla idempotente para las nuevas tablas de Citas y Notificaciones (compartidas Web + Móvil)
         now_seed = datetime.utcnow()
+        if db.query(ImageStudy).filter(ImageStudy.patient_id == "pat_004").count() == 0:
+            pat4_rx = db.query(Patient).filter(Patient.id == "pat_004").first()
+            if pat4_rx:
+                db.add(
+                    ImageStudy(
+                        id="std_rx_004",
+                        patient_id="pat_004",
+                        file_name="rx_torax_pa_carlos_morales.png",
+                        file_path="/media/radiographs/std_rx_002_norm.png",
+                        gradcam_heatmap_path="/media/radiographs/std_rx_002_gradcam.png",
+                        sha256_hash=study_hashes.get("std_rx_002", "sha256_carlos_rx_2026"),
+                        projection="PA",
+                        ai_status="processed",
+                        primary_suspected_pathology="Engrosamiento peribronquial leve compatible con Asma controlada",
+                        ai_confidence=0.884,
+                        doctor_validation_status="validated",
+                        doctor_convalidation_notes="Campos pulmonares bien expandidos sin consolidaciones ni derrame. Engrosamiento peribronquial leve acorde a antecedente de asma bronquial compensada.",
+                        validated_by_doctor_id="usr_doc_001",
+                        validated_at=now_seed - timedelta(days=2),
+                        created_at=now_seed - timedelta(days=3),
+                    )
+                )
+                db.commit()
+
         if db.query(Appointment).count() == 0:
             pat4 = db.query(Patient).filter(Patient.id == "pat_004").first()
             pat1 = db.query(Patient).filter(Patient.id == "pat_001").first()
